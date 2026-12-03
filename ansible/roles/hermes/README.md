@@ -75,6 +75,19 @@ Hermes publishes generated HTML with `hermes-pages` (`files/bin/hermes-pages`, d
 - The dashboard's **Pages** tab (`files/plugins/html-pages`, deployed to `/opt/data/plugins/html-pages` and enabled in `plugins.enabled`) lists every page with its description, visibility, URL and dates. Its backend runs `hermes-pages list`, so the CLI remains the only code that reads the page tree, and it sits behind the dashboard's password login. The tab is read-only: publishing, visibility changes and removal go through Hermes so the skill's personal-information check always runs.
 - nginx, Tailscale Serve and the CLI's configuration (`html-pages.json` under the data root) are all rendered from the inventory's `hermes.html`. The public certificate is issued once by hand before the nginx site is deployed, with the nginx authenticator like the host's other certificates: `sudo certbot certonly --nginx -d hermes.romira.dev`.
 
+## Webhooks from private pages
+
+Buttons on a private page (such as the decision inbox) reach Hermes through its webhook receiver:
+
+```
+page → POST <private_base_url>_hooks/<route> → Tailscale Serve → nginx (private_listen_port)
+     → 127.0.0.1:hermes.webhook.host_port → Hermes webhook (hermes.webhook.container_port) /webhooks/<route>
+```
+
+- The routes are `hermes.webhook.routes`, written to `platforms.webhook.extra.routes` in `config.yaml`; nginx adds one `location = /_hooks/<route>` per route. Each event runs the agent, and its reply goes to the route's `deliver` target (Discord's home channel for `discord`). A route without a `prompt` hands the agent the posted JSON as is.
+- The receiver requires a secret (`vault_hermes.webhook_secret`, passed as `WEBHOOK_SECRET`). nginx adds it as `X-Gitlab-Token`, the only static-header scheme Hermes accepts, so pages post plain JSON and never hold the secret. The nginx site templates are therefore rendered `0600`.
+- The page and the hook share an origin, so the browser needs no CORS (the receiver sends no CORS headers). nginx accepts only `POST` whose `Origin` is the private pages' own origin, and the host publishes the receiver on loopback only.
+
 ## Muse bridge
 
 `muse-bridge` (a separate Compose service sharing the Tailscale sidecar's network namespace) runs `files/mcp/muse_mcp_bridge.py`, which exposes one MCP tool, `ask_hermes`, over Streamable HTTP. Each call is forwarded to the running Hermes agent's OpenAI-compatible API (`127.0.0.1:8642`), so Muse gets the same memory, past sessions, skills and tools as the user, and can hand work over as well as ask questions. Muse's exchanges for a day share one Hermes session (`muse-YYYYMMDD`), which later session searches can find. The container receives only the bridge token and `API_SERVER_KEY`, mounts nothing writable, drops all capabilities and cannot gain privileges. The host publishes it on `127.0.0.1:18650` and the Tailscale role serves it to the tailnet as `https://<host>.<tailnet>.ts.net:8650/mcp` (Serve only; no Funnel).

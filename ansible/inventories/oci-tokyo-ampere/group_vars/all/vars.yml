@@ -123,6 +123,15 @@ hermes:
     private_tailscale_port: 8445
     private_listen_port: 18445
     private_base_url: "https://ampere-instance.tail340994.ts.net:{{ hermes.html.private_tailscale_port }}/"
+  # Hermes' webhook receiver. Private pages post to /_hooks/<route> on their own origin; the private
+  # pages' nginx forwards to the loopback host port and adds the route secret, so no page holds it.
+  webhook:
+    container_port: 8644
+    host_port: 18644
+    routes:
+      decision-inbox:
+        description: 判断受信箱のボタン操作
+        deliver: discord
   project_dir: /opt/hermes
   data_root: /mnt/d/hermes/data
   config_source: /opt/romira-s-config/ai-config

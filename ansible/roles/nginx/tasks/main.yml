@@ -71,7 +71,9 @@
     dest: "/etc/nginx/sites-available/{{ item }}"
     owner: root
     group: root
-    mode: "0644"
+    # Why owner-only, unlike the copied site files: templates render inventory values, Vault secrets
+    # included, and only nginx's master process, which runs as root, needs to read them.
+    mode: "0600"
   become: true
   loop: "{{ nginx_runtime.config.site_templates }}"
   notify: Reload nginx

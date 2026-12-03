@@ -22,6 +22,25 @@ server {
     server_name _;
     root {{ hermes.html.host_root }}/private;
 
+{% for route in hermes.webhook.routes %}
+    # Buttons on private pages post here. Same origin as the page, so the browser needs no CORS and
+    # the page holds no secret: nginx adds it. Why X-Gitlab-Token: of the schemes Hermes accepts, it
+    # is the only static header; the HMAC schemes sign each body, which plain nginx cannot compute.
+    location = /_hooks/{{ route }} {
+        limit_except POST {
+            deny all;
+        }
+        # Why the Origin check: the token is added for any request, so only the private pages' own
+        # origin may trigger an agent run, not a page elsewhere that a tailnet browser happens to open.
+        if ($http_origin != "{{ hermes.html.private_base_url | regex_replace('/$', '') }}") {
+            return 403;
+        }
+        client_max_body_size 64k;
+        proxy_pass http://127.0.0.1:{{ hermes.webhook.host_port }}/webhooks/{{ route }};
+        proxy_set_header X-Gitlab-Token "{{ vault_hermes.webhook_secret }}";
+    }
+
+{% endfor %}
 {{ common }}}
 
 # Public pages: anyone with the link, through Cloudflare.
