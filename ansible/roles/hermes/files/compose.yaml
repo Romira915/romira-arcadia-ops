@@ -128,6 +128,8 @@ services:
       - "127.0.0.1:19119:9119"
       # Why loopback only: the host's Tailscale Serve is the sole tailnet entrance to the Muse bridge.
       - "127.0.0.1:18650:8650"
+      # Why loopback only: the private pages' nginx is the sole entrance to the webhook receiver.
+      - "127.0.0.1:18644:8644"
     volumes:
       - type: bind
         source: ${HERMES_TAILSCALE_STATE_DIR:?set HERMES_TAILSCALE_STATE_DIR in .env}
