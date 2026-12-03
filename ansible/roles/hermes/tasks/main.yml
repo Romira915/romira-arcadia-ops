@@ -716,17 +716,24 @@
     - not ansible_check_mode
     - hermes_config_file.stat.exists
 
-- name: Inspect the Hermes bridge gateway for dashboard proxy trust
+- name: Inspect the Hermes bridge gateways for dashboard proxy trust
+  # Why one per line: the sidecar joins both its own network and OpenClaw's, and printing the gateways
+  # back to back joined them into one invalid address that Hermes ignored.
   ansible.builtin.command:
     argv:
       - docker
       - inspect
       - --format
-      - "{{ '{{' }}range .NetworkSettings.Networks{{ '}}' }}{{ '{{' }}.Gateway{{ '}}' }}{{ '{{' }}end{{ '}}' }}"
+      - "{{ '{{' }}range .NetworkSettings.Networks{{ '}}' }}{{ '{{' }}println .Gateway{{ '}}' }}{{ '{{' }}end{{ '}}' }}"
       - hermes-tailscale
   become: true
   register: hermes_bridge_gateway
   changed_when: false
+  when: not ansible_check_mode
+
+- name: List the Hermes bridge gateways
+  ansible.builtin.set_fact:
+    hermes_bridge_gateways: "{{ hermes_bridge_gateway.stdout_lines | map('trim') | select | unique | sort }}"
   when: not ansible_check_mode
 
 - name: Configure Hermes to load shared Romira skills
@@ -750,7 +757,9 @@
       not hermes_config_file.stat.exists or
       hermes.skills_mount_path not in (hermes_existing_external_dirs | default([]))
 
-- name: Configure Hermes to trust only its Docker bridge gateway for forwarded headers
+- name: Configure Hermes to trust only its Docker bridge gateways for forwarded headers
+  # Why replace instead of append: the list is exactly the current gateways, so an address left by a
+  # removed network or an earlier mistake does not stay trusted.
   ansible.builtin.command:
     argv:
       - docker
@@ -760,17 +769,17 @@
       - config
       - set
       - dashboard.trusted_proxies
-      - "{{ ((hermes_existing_trusted_proxies | default([])) + [hermes_bridge_gateway.stdout | trim]) | unique | list | to_json }}"
+      - "{{ hermes_bridge_gateways | to_json }}"
   become: true
   register: hermes_trusted_proxy_set
   changed_when: true
   no_log: true
   when:
     - not ansible_check_mode
-    - hermes_bridge_gateway.stdout | trim | length > 0
+    - hermes_bridge_gateways | length > 0
     - >-
       not hermes_config_file.stat.exists or
-      hermes_bridge_gateway.stdout | trim not in (hermes_existing_trusted_proxies | default([]))
+      (hermes_existing_trusted_proxies | default([]) | map('string') | sort) != hermes_bridge_gateways
 
 - name: Configure Gog and GitHub environment for Hermes terminal sessions
   ansible.builtin.command:
