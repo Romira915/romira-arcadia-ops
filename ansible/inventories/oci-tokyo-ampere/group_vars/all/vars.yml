@@ -132,6 +132,11 @@ hermes:
       decision-inbox:
         description: 判断受信箱のボタン操作
         deliver: discord
+        # Why Discord's toolset: the webhook default (hermes-webhook) has no file, terminal or skills
+        # tools, so an inbox decision could not update the inbox or rebuild its page. Discord-only
+        # tools are dropped for webhook runs by Hermes itself, so this grants every tool available.
+        toolsets:
+          - hermes-discord
   project_dir: /opt/hermes
   data_root: /mnt/d/hermes/data
   config_source: /opt/romira-s-config/ai-config

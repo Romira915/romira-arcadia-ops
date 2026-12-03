@@ -84,7 +84,7 @@ page → POST <private_base_url>_hooks/<route> → Tailscale Serve → nginx (pr
      → 127.0.0.1:hermes.webhook.host_port → Hermes webhook (hermes.webhook.container_port) /webhooks/<route>
 ```
 
-- The routes are `hermes.webhook.routes`, written to `platforms.webhook.extra.routes` in `config.yaml`; nginx adds one `location = /_hooks/<route>` per route. Each event runs the agent, and its reply goes to the route's `deliver` target (Discord's home channel for `discord`). A route without a `prompt` hands the agent the posted JSON as is.
+- The routes are `hermes.webhook.routes`, written to `platforms.webhook.extra.routes` in `config.yaml`; nginx adds one `location = /_hooks/<route>` per route. Each event runs the agent, and its reply goes to the route's `deliver` target (Discord's home channel for `discord`). A route without a `prompt` hands the agent the posted JSON as is. Webhook runs get only Hermes' narrow `hermes-webhook` toolset unless the route sets `toolsets`; `decision-inbox` sets `hermes-discord` so the agent has the same tools as in Discord.
 - The receiver requires a secret (`vault_hermes.webhook_secret`, passed as `WEBHOOK_SECRET`). nginx adds it as `X-Gitlab-Token`, the only static-header scheme Hermes accepts, so pages post plain JSON and never hold the secret. The nginx site templates are therefore rendered `0600`.
 - The page and the hook share an origin, so the browser needs no CORS (the receiver sends no CORS headers). nginx accepts only `POST` whose `Origin` is the private pages' own origin, and the host publishes the receiver on loopback only.
 
