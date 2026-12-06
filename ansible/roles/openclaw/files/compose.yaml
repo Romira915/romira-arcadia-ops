@@ -53,6 +53,11 @@ services:
     init: true
     restart: unless-stopped
     stop_grace_period: 6m
+    # The Gateway's memory grows without bound over weeks of uptime. Capping it
+    # restarts only OpenClaw instead of letting the host OOM killer pick other
+    # services. Swap is excluded so the growth cannot move into host swap.
+    mem_limit: ${OPENCLAW_GATEWAY_MEM_LIMIT:?set OPENCLAW_GATEWAY_MEM_LIMIT in .env}
+    memswap_limit: ${OPENCLAW_GATEWAY_MEM_LIMIT:?set OPENCLAW_GATEWAY_MEM_LIMIT in .env}
     command:
       - node
       - dist/index.js
