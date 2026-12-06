@@ -157,6 +157,7 @@
     - {key: OPENCLAW_DATA_ROOT, value: "{{ openclaw_runtime.config.data_root }}"}
     - {key: ROMIRA_AI_CONFIG_SOURCE, value: "{{ openclaw_runtime.config.config_dir }}/ai-config"}
     - {key: OBSIDIAN_VAULT_SOURCE, value: "{{ openclaw_runtime.config.vault_path }}"}
+    - {key: OPENCLAW_GATEWAY_MEM_LIMIT, value: "{{ openclaw_runtime.config.gateway_mem_limit }}"}
   when: not ansible_check_mode or openclaw_env_files.stat.exists
 
 - name: Deploy the private Hermes MCP bridge credential

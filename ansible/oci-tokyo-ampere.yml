@@ -3,6 +3,8 @@
   hosts: oci_tokyo_ampere
   roles:
     - apt
+    - role: swap
+      tags: swap
     - iptables
     - nginx
     - cron

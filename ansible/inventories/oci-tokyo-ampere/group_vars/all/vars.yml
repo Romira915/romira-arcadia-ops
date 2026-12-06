@@ -107,6 +107,8 @@ openclaw:
         - shared_state_set
 
   tailscale_port: 8443
+  # About a quarter of the 12 GiB host, leaving room for the live recorder's browser.
+  gateway_mem_limit: 3g
   proxy_enabled: true
   proxy_origins:
     - "https://ampere-instance.tail340994.ts.net:{{ openclaw.tailscale_port }}"
@@ -218,6 +220,11 @@ hermes:
 
 deployment:
   inventory: oci-tokyo-ampere
+# Absorbs short memory spikes, such as a live recording overlapping agent work, instead of
+# letting the OOM killer stop a process. Low swappiness keeps services in RAM otherwise.
+swap:
+  size_mb: 4096
+  swappiness: 10
 tailscale:
   configure_router: false
   connect: true

@@ -1,0 +1,2 @@
+swap_runtime:
+  config: '{{ swap_defaults | combine(swap, recursive=True) }}'

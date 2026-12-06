@@ -1,0 +1,88 @@
+---
+- name: Inspect the swap file
+  ansible.builtin.stat:
+    path: "{{ swap_runtime.config.path }}"
+  become: true
+  register: swap_file
+  tags:
+    - swap
+
+- name: Inspect active swap areas
+  ansible.builtin.command:
+    argv: [swapon, --show=NAME, --noheadings]
+  become: true
+  register: swap_active
+  changed_when: false
+  check_mode: false
+  tags:
+    - swap
+
+- name: Recreate the swap file at the configured size
+  when: >-
+    not swap_file.stat.exists
+    or swap_file.stat.size != swap_runtime.config.size_mb * 1024 * 1024
+  tags:
+    - swap
+  block:
+    - name: Disable the outdated swap file
+      ansible.builtin.command:
+        argv: [swapoff, "{{ swap_runtime.config.path }}"]
+      become: true
+      when: swap_runtime.config.path in swap_active.stdout_lines
+      changed_when: true
+
+    - name: Allocate the swap file
+      ansible.builtin.command:
+        argv: [fallocate, --length, "{{ swap_runtime.config.size_mb }}MiB", "{{ swap_runtime.config.path }}"]
+      become: true
+      changed_when: true
+
+    - name: Restrict the swap file to root
+      ansible.builtin.file:
+        path: "{{ swap_runtime.config.path }}"
+        owner: root
+        group: root
+        mode: "0600"
+      become: true
+      # Check mode does not run fallocate, so there is no file to inspect yet.
+      when: not ansible_check_mode or swap_file.stat.exists
+
+    - name: Format the swap file
+      ansible.builtin.command:
+        argv: [mkswap, "{{ swap_runtime.config.path }}"]
+      become: true
+      changed_when: true
+
+- name: Enable the swap file now
+  ansible.builtin.command:
+    argv: [swapon, "{{ swap_runtime.config.path }}"]
+  become: true
+  when: >-
+    swap_runtime.config.path not in swap_active.stdout_lines
+    or (swap_file.stat.exists
+        and swap_file.stat.size != swap_runtime.config.size_mb * 1024 * 1024)
+  changed_when: true
+  tags:
+    - swap
+
+- name: Enable the swap file at boot
+  ansible.posix.mount:
+    src: "{{ swap_runtime.config.path }}"
+    path: none
+    fstype: swap
+    opts: sw
+    state: present
+  become: true
+  tags:
+    - swap
+
+- name: Prefer reclaiming page cache over swapping out processes
+  ansible.posix.sysctl:
+    name: vm.swappiness
+    value: "{{ swap_runtime.config.swappiness }}"
+    sysctl_file: /etc/sysctl.d/60-swap.conf
+    state: present
+    reload: true
+  become: true
+  tags:
+    - swap

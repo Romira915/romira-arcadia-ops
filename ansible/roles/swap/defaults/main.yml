@@ -1,0 +1,3 @@
+swap_defaults:
+  path: /swapfile
+swap: {}  # noqa: var-naming[no-role-prefix]
