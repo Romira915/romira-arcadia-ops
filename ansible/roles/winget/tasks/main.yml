@@ -24,9 +24,10 @@
           - "{{ item.override }}"
       loop: "{{ winget.override_package }}"
       register: winget_override_install_result
+      # winget の出力はロケールで変わるため、終了コードで判定する。
+      # 0x8A15002B: 利用可能なアップグレードなし / 0x8A150061: インストール済み
       failed_when:
-        - winget_override_install_result.rc != 0
-        - "'No available upgrade found' not in winget_override_install_result.stdout"
+        - winget_override_install_result.rc not in [0, 2316632107, 2316632161, -1978335189, -1978335135]
 
     - name: Ensure winget package is installed
       ansible.windows.win_command:
@@ -35,9 +36,10 @@
              + (['--source', item.source] if item is mapping and item.source is defined else []) }}
       loop: "{{ winget.package }}"
       register: winget_install_result
+      # winget の出力はロケールで変わるため、終了コードで判定する。
+      # 0x8A15002B: 利用可能なアップグレードなし / 0x8A150061: インストール済み
       failed_when:
-        - winget_install_result.rc != 0
-        - "'No available upgrade found' not in winget_install_result.stdout"
+        - winget_install_result.rc not in [0, 2316632107, 2316632161, -1978335189, -1978335135]
 
   always:
     - name: Enable UAC popup for Administrators

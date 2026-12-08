@@ -121,6 +121,7 @@ winget:
     # Raycast
     - 9PFXXSHC64H3
     - ZedIndustries.Zed
+    - StablyAI.Orca
   override_package:
     - name: Microsoft.VisualStudioCode
       override: /mergetasks=addcontextmenufiles,addcontextmenufolders,!runcode /lang=english /verysilent
