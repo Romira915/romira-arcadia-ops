@@ -142,6 +142,7 @@ brew:
     - dbeaver-community
     - obs
     - orbstack
+    - orca
     - zulip
     - tailscale
     - rectangle
