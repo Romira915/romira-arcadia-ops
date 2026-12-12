@@ -49,7 +49,7 @@ hermes:  # noqa: var-naming[no-role-prefix]
   tailscale_image: docker.io/tailscale/tailscale:stable
   # Built from Romira915/hermes-agent-image and pinned by tag and digest. The image repository's CI opens
   # the pull request that changes it; after the merge, hermes-image-apply on the host replaces the image.
-  image: ghcr.io/romira915/hermes-agent-image:v0.23.6-r2@sha256:3b446f124d0f4862a2f50bafa74c402610b9be6964fc6f8956aa4465a24917ca
+  image: ghcr.io/romira915/hermes-agent-image:v1.0.2-r1@sha256:694a23aa9aabe27d21beda08bb7148fd6cff5240607416be166e52c151cc4a3c
   # Files the host checks in a new image before and after replacing it. Change them in the same pull
   # request as the image when the stop-gate patches change. Keep the digests quoted: YAML would read a
   # digest made only of digits (or digits and one "e") as a number, and the host would refuse it.
@@ -58,7 +58,7 @@ hermes:  # noqa: var-naming[no-role-prefix]
     /opt/hermes/agent/factgate.py: "85a1ac17d534f801eaa14640341d7c4ec75aee22e45ca232331695712dc87141"
     /opt/hermes/agent/formatgate.py: "35ee0e4309a0da75b1a76f04051407dfdec9d0d84012345a50fe643643989cfc"
     /opt/hermes/agent/replygate.py: "786499fc083b78837fb9d8a9811001c2047723dd5e4f420c9e3d33c10c972f83"
-    /opt/hermes/agent/turn_failure_copy.py: "5cdbde0a84b758b6c17e0695c7dae87f1c4337f8ff399089fc363a8339779920"
+    /opt/hermes/agent/turn_failure_copy.py: "7cf825ca897eca1e438728e109c18953c5206b00bcfad140345d73b78640fa0c"
   image_apply:
     source_url: https://api.github.com/repos/Romira915/romira-arcadia-ops/contents/ansible/inventories/oci-tokyo-ampere/group_vars/all/vars.yml?ref=main
     # Why 05:00-06:45 JST: Hermes' maintenance jobs run at 03:00, vaultwarden's backup at 04:00-04:30,
