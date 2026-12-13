@@ -49,12 +49,12 @@ hermes:  # noqa: var-naming[no-role-prefix]
   tailscale_image: docker.io/tailscale/tailscale:stable
   # Built from Romira915/hermes-agent-image and pinned by tag and digest. The image repository's CI opens
   # the pull request that changes it; after the merge, hermes-image-apply on the host replaces the image.
-  image: ghcr.io/romira915/hermes-agent-image:v1.0.2-r1@sha256:694a23aa9aabe27d21beda08bb7148fd6cff5240607416be166e52c151cc4a3c
+  image: ghcr.io/romira915/hermes-agent-image:v1.0.3-r1@sha256:477135c9b78b0d50ff971d396c4fb9d8f68bc31c880461689e1a7c0d77c50df8
   # Files the host checks in a new image before and after replacing it. Change them in the same pull
   # request as the image when the stop-gate patches change. Keep the digests quoted: YAML would read a
   # digest made only of digits (or digits and one "e") as a number, and the host would refuse it.
   image_verify:
-    /opt/hermes/agent/turn_stop_gates.py: "9bf4cb1e512b7bbea2289c8d4b4171a60fb2d509b84f821f06a35aa4efc2cd11"
+    /opt/hermes/agent/turn_stop_gates.py: "4288295a6406a5d6683336be6d85e6352ac6343881363769b571bb153f2ab5ea"
     /opt/hermes/agent/factgate.py: "85a1ac17d534f801eaa14640341d7c4ec75aee22e45ca232331695712dc87141"
     /opt/hermes/agent/formatgate.py: "35ee0e4309a0da75b1a76f04051407dfdec9d0d84012345a50fe643643989cfc"
     /opt/hermes/agent/replygate.py: "786499fc083b78837fb9d8a9811001c2047723dd5e4f420c9e3d33c10c972f83"
