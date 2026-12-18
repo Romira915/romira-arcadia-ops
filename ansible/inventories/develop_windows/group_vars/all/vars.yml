@@ -122,6 +122,9 @@ winget:
     - 9PFXXSHC64H3
     - ZedIndustries.Zed
     - StablyAI.Orca
+    # Muse
+    - id: 9PPFK9B2FP5M
+      source: msstore
   override_package:
     - name: Microsoft.VisualStudioCode
       override: /mergetasks=addcontextmenufiles,addcontextmenufolders,!runcode /lang=english /verysilent
