@@ -61,3 +61,35 @@
   loop_control:
     label: "{{ item.1 }}/{{ item.0.path | basename }}"
   when: ai_skill_entries.files is defined
+
+- name: Find links in AI tool skills directories
+  ansible.builtin.find:
+    paths: "{{ ai_skills.destinations }}"
+    patterns: "*"
+    file_type: link
+  register: ai_skill_links
+  when: ai_skill_entries.files is defined
+
+- name: Inspect links in AI tool skills directories
+  ansible.builtin.stat:
+    path: "{{ item.path }}"
+  loop: "{{ ai_skill_links.files }}"
+  loop_control:
+    label: "{{ item.path }}"
+  register: ai_skill_link_stats
+  when:
+    - ai_skill_links.files is defined
+    - item.path | basename not in (ai_skill_entries.files | map(attribute='path') | map('basename'))
+
+# Why not remove every broken link: other tools also place links in these directories.
+- name: Remove links to AI skills deleted from the source directory
+  ansible.builtin.file:
+    path: "{{ item.stat.path }}"
+    state: absent
+  loop: "{{ ai_skill_link_stats.results }}"
+  loop_control:
+    label: "{{ item.item.path }}"
+  when:
+    - item.stat is defined
+    - item.stat.lnk_target | dirname == ai_skills_src_stat.stat.path
+    - item.stat.lnk_target not in (ai_skill_entries.files | map(attribute='path'))
