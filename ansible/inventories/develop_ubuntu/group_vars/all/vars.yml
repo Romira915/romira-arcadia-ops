@@ -136,6 +136,8 @@ develop_configuration:
       dest: ~/.claude/hooks/herdr-tab-title.py
     - src: ~/.config/romira-s-config/ai-config/hooks/herdr-tab-title/hook.py
       dest: ~/.codex/hooks/herdr-tab-title.py
+    - src: ~/.config/romira-s-config/ai-config/hooks/herdr-codex-session/hook.py
+      dest: ~/.codex/hooks/herdr-codex-session.py
 gh:
   github_fine_grained_token: "{{ vault_gh.vault_github_fine_grained_token }}"
   repository:

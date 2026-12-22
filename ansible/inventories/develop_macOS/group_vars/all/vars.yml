@@ -238,6 +238,8 @@ develop_configuration:
       dest: ~/.claude/hooks/herdr-tab-title.py
     - src: ~/.config/romira-s-config/ai-config/hooks/herdr-tab-title/hook.py
       dest: ~/.codex/hooks/herdr-tab-title.py
+    - src: ~/.config/romira-s-config/ai-config/hooks/herdr-codex-session/hook.py
+      dest: ~/.codex/hooks/herdr-codex-session.py
     - src: ~/.config/romira-s-config/ai-config/litellm/claude-free
       dest: ~/.local/bin/claude-free
     - src: ~/.config/romira-s-config/ai-config/claude-code-router/claude-copilot

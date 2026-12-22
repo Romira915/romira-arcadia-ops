@@ -195,6 +195,7 @@
         - "{{ test.home }}/.tmux.conf"
         - "{{ test.home }}/.claude/hooks/herdr-tab-title.py"
         - "{{ test.home }}/.codex/hooks/herdr-tab-title.py"
+        - "{{ test.home }}/.codex/hooks/herdr-codex-session.py"
 
     - name: Assert symbolic links exist
       ansible.builtin.assert:
