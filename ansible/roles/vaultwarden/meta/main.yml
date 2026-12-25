@@ -1,0 +1,6 @@
+galaxy_info:
+  author: Romira915
+  description: Run Vaultwarden and its PostgreSQL with Docker Compose
+  license: MIT
+  min_ansible_version: "2.14"
+dependencies: []

@@ -1,0 +1,32 @@
+services:
+  vaultwarden:
+    image: {{ vaultwarden.image }}
+    container_name: vaultwarden
+    environment:
+      WEBSOCKET_ENABLED: "true"
+      DOMAIN: "{{ vaultwarden.domain }}"
+      DATABASE_URL: ${DATABASE_URL:?}
+      ADMIN_TOKEN: ${ADMIN_TOKEN:?}
+      EXPERIMENTAL_CLIENT_FEATURE_FLAGS: "ssh-key-vault-item,ssh-agent"
+    volumes:
+      - ./vw-data:/data
+    ports:
+      - {{ vaultwarden.host_port }}:80
+    depends_on:
+      - db
+
+  db:
+    image: {{ vaultwarden.postgres.image }}
+    container_name: {{ vaultwarden.postgres.container_name }}
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: vaultwarden
+    volumes:
+      - type: bind
+        source: {{ vaultwarden.postgres.data_dir }}
+        target: /var/lib/postgresql/data
+        bind:
+          # Why not the short syntax: it creates a missing directory, and PostgreSQL would then start
+          # with an empty database when the block volume is not mounted.
+          create_host_path: false

@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# {{ ansible_managed }}
+set -euo pipefail
+umask 077
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+name=vaultwarden-backup-$(date +%Y-%m-%dT%H-%M-%S).tar.bz2
+
+# Why pg_dump and not the data directory: files copied while PostgreSQL runs may not be consistent.
+docker exec {{ vaultwarden.postgres.container_name }} sh -c \
+  'pg_dump -U "$POSTGRES_USER" --format=custom vaultwarden' > "$work/vaultwarden.dump"
+docker exec -i {{ vaultwarden.postgres.container_name }} pg_restore --list < "$work/vaultwarden.dump" > /dev/null
+
+tar -cjf "$work/$name" \
+  --exclude='{{ vaultwarden.postgres.previous_data_dir | dirname | regex_replace('^/', '') }}' \
+  -C "$work" vaultwarden.dump \
+  -C / '{{ vaultwarden.project_dir | regex_replace('^/', '') }}'
+aws s3 --profile oci_s3 --endpoint-url '{{ vaultwarden.backup.endpoint_url }}' \
+  cp --only-show-errors "$work/$name" 's3://{{ vaultwarden.backup.bucket }}'
