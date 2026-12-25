@@ -218,6 +218,21 @@ hermes:
     url: ghcr.io
     username: Romira915
 
+vaultwarden:
+  project_dir: /usr/local/vaultwarden
+  image: vaultwarden/server:latest
+  domain: https://vaultwarden.romira.dev
+  host_port: 10080
+  postgres:
+    image: postgres:16.2
+    container_name: postgres16.2
+    mount: /mnt/d
+    data_dir: /mnt/d/postgresql/16/data
+    previous_data_dir: /usr/local/vaultwarden/postgresql16.2/data
+  backup:
+    bucket: vaultwarden-backup
+    endpoint_url: https://nr7eduszgfzb.compat.objectstorage.ap-tokyo-1.oraclecloud.com
+
 deployment:
   inventory: oci-tokyo-ampere
 # Absorbs short memory spikes, such as a live recording overlapping agent work, instead of
@@ -281,20 +296,6 @@ app_layout:
         - path: systemd_env
           managed: false
         - path: bin/blog-romira-dev-server
-          managed: false
-
-    - name: vaultwarden
-      path: /usr/local/vaultwarden
-      owner: root
-      group: root
-      mode: "0755"
-      directories:
-        - path: vw-data
-          owner: root
-          group: root
-          mode: "0755"
-      required_files:
-        - path: docker-compose.yml
           managed: false
 
     - name: obsidian-livesync

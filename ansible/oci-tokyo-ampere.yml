@@ -11,6 +11,7 @@
     - docker
     - postgresql
     - app_layout
+    - vaultwarden
     - newrelic
     - systemd_units
     - role: Tailscale
