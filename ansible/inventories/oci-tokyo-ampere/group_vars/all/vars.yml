@@ -198,7 +198,7 @@ hermes:
   tailscale_image: docker.io/tailscale/tailscale:stable
   # Built from Romira915/hermes-agent-image and pinned by tag and digest. The image repository's CI opens
   # the pull request that changes it; after the merge, hermes-image-apply on the host replaces the image.
-  image: ghcr.io/romira915/hermes-agent-image:v1.0.3-r1@sha256:477135c9b78b0d50ff971d396c4fb9d8f68bc31c880461689e1a7c0d77c50df8
+  image: ghcr.io/romira915/hermes-agent-image:v1.1.1-r1@sha256:36fb6af3369f5c00c91ff4717c714a11e22d15d12d2bb398fb5c72c013f3ed55
   # Files the host checks in a new image before and after replacing it. Change them in the same pull
   # request as the image when the stop-gate patches change. Keep the digests quoted: YAML would read a
   # digest made only of digits (or digits and one "e") as a number, and the host would refuse it.
