@@ -98,7 +98,6 @@ brew:
     - sshpass
     - wakeonlan
     - mas
-    - penso/tap/herdr-gpui
   casks:
     # Fonts and apps selected for the macOS development environment.
     - font-hackgen
@@ -142,7 +141,6 @@ brew:
     - dbeaver-community
     - obs
     - orbstack
-    - orca
     - zulip
     - tailscale
     - rectangle
@@ -158,7 +156,6 @@ brew:
     - shottr
     - ollama-app
     - raycast
-    - azookey
 
 
 bitwarden:
@@ -268,7 +265,7 @@ ai_skills:
     - ~/.config/opencode/skills
     - ~/.hermes/skills
 shell:
-  additional_path: /opt/homebrew/bin:/opt/homebrew/sbin:~/.cargo/bin
+  additional_path: /opt/homebrew/bin:/opt/homebrew/sbin:/Users/romira/.cargo/bin
 opencode:
   env_files:
     - dest: ~/.config/opencode/env/google-oauth-client-id
