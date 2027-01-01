@@ -1,0 +1,53 @@
+---
+- name: List the PostgreSQL clusters
+  ansible.builtin.command: pg_lsclusters --no-header
+  register: postgresql_clusters
+  changed_when: false
+  check_mode: false
+
+- name: Find the versions of the main clusters
+  ansible.builtin.set_fact:
+    postgresql_versions: "{{ postgresql_clusters.stdout_lines | map('split') | selectattr(1, 'equalto', 'main') | map('first') | list }}"
+
+- name: Find the older versions
+  ansible.builtin.set_fact:
+    postgresql_old_versions: "{{ postgresql_versions | select('version', postgresql.version, '<') | sort | list }}"
+
+- name: Upgrade the cluster from the previous major version
+  when:
+    - postgresql.version not in postgresql_versions
+    - postgresql_old_versions | length > 0
+  block:
+    # The old cluster stays stopped, with its data, until someone drops it with pg_dropcluster.
+    - name: Run pg_upgradecluster
+      ansible.builtin.command:
+        argv:
+          - pg_upgradecluster
+          - --version={{ postgresql.version }}
+          - "{{ postgresql_old_versions | last }}"
+          - main
+      changed_when: true
+  rescue:
+    # When it fails, pg_upgradecluster leaves the old cluster running but closed to everyone but the administrator.
+    - name: Stop the old cluster
+      ansible.builtin.command:
+        argv: [pg_ctlcluster, --skip-systemctl-redirect, "{{ postgresql_old_versions | last }}", main, stop, --mode=fast]
+      changed_when: true
+      # Exit status 2 means that it is already stopped.
+      register: postgresql_old_stop
+      failed_when: postgresql_old_stop.rc not in [0, 2]
+
+    - name: Start the old cluster normally
+      ansible.builtin.command:
+        argv: [pg_ctlcluster, "{{ postgresql_old_versions | last }}", main, start]
+      changed_when: true
+
+    - name: Report the failed upgrade
+      ansible.builtin.fail:
+        msg: "pg_upgradecluster failed. PostgreSQL {{ postgresql_old_versions | last }} is running again with its data unchanged."
+
+- name: Create the cluster
+  ansible.builtin.command:
+    argv: [pg_createcluster, --start, "{{ postgresql.version }}", main]
+  when: postgresql_versions | length == 0
+  changed_when: true

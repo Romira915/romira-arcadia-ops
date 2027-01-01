@@ -5,3 +5,9 @@
     name: postgresql
     state: restarted
   become: true
+
+- name: Reload PostgreSQL
+  ansible.builtin.systemd:
+    name: "postgresql@{{ postgresql.version }}-main"
+    state: reloaded
+  become: true

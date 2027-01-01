@@ -1,6 +1,8 @@
 ---
 # defaults file for roles/postgresql
 postgresql:
+  extension_packages: []
+  socket_password_logins: []
   databases: []
   users: []
   # users:
