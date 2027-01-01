@@ -39,8 +39,25 @@
       https://apt.postgresql.org/pub/repos/apt {{ ansible_facts['distribution_release'] }}-pgdg main
     filename: pgdg
     state: present
+    update_cache: false
   become: true
   register: postgresql_repository
+  tags:
+    - postgresql
+    - apt
+
+- name: Update the package list of the PostgreSQL repository
+  # Why not update_cache: it fails, and takes the repository away again, when any other repository on the host is broken.
+  ansible.builtin.command:
+    argv:
+      - apt-get
+      - update
+      - --error-on=any
+      - --option=Dir::Etc::sourcelist=sources.list.d/pgdg.list
+      - --option=Dir::Etc::sourceparts=-
+      - --option=APT::Get::List-Cleanup=0
+  become: true
+  changed_when: false
   tags:
     - postgresql
     - apt
