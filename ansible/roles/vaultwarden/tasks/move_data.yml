@@ -1,0 +1,140 @@
+---
+- name: Keep the secrets of the running containers in the environment file
+  ansible.builtin.shell:
+    executable: /bin/bash
+    cmd: |
+      set -euo pipefail
+      umask 077
+      temporary=$(mktemp '{{ vaultwarden.project_dir }}/.env.XXXXXX')
+      read_env() {
+        docker inspect "$1" --format '{% raw %}{{range .Config.Env}}{{println .}}{{end}}{% endraw %}' | grep -E "^($2)="
+      }
+      { read_env vaultwarden 'DATABASE_URL|ADMIN_TOKEN'
+        read_env {{ vaultwarden.postgres.container_name }} 'POSTGRES_USER|POSTGRES_PASSWORD'
+      } | sed -E "s/'/\\\\'/g; s/^([^=]+)=(.*)$/\1='\2'/" > "$temporary"
+      [ "$(wc -l < "$temporary")" -eq 4 ]
+      mv "$temporary" '{{ vaultwarden.project_dir }}/.env'
+    creates: "{{ vaultwarden.project_dir }}/.env"
+  no_log: true
+
+- name: Count the stored items before the move
+  ansible.builtin.command: &count
+    argv:
+      - docker
+      - exec
+      - "{{ vaultwarden.postgres.container_name }}"
+      - sh
+      - -c
+      - psql -U "$POSTGRES_USER" -d vaultwarden -Atc 'SELECT (SELECT count(*) FROM users), (SELECT count(*) FROM ciphers)'
+  register: vaultwarden_items_before
+  changed_when: false
+
+- name: Take a backup before the move
+  ansible.builtin.command: /usr/local/sbin/vaultwarden-backup
+  changed_when: true
+
+- name: Keep the previous Compose file
+  ansible.builtin.copy:
+    src: "{{ vaultwarden.project_dir }}/docker-compose.yml"
+    dest: "{{ vaultwarden.project_dir }}/docker-compose.yml.before-move"
+    remote_src: true
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Move the data while Vaultwarden is stopped
+  block:
+    - name: Stop Vaultwarden and PostgreSQL
+      ansible.builtin.systemd:
+        name: vaultwarden.service
+        state: stopped
+
+    - name: Confirm that PostgreSQL shut down cleanly
+      ansible.builtin.command:
+        argv: [docker, inspect, "{{ vaultwarden.postgres.container_name }}", --format, "{% raw %}{{.State.Status}} {{.State.ExitCode}}{% endraw %}"]
+      register: vaultwarden_postgres_state
+      changed_when: false
+      failed_when: vaultwarden_postgres_state.stdout != 'exited 0'
+
+    # Why a temporary name: an interrupted copy must never look like complete data.
+    - name: Copy the data
+      ansible.builtin.command:
+        argv:
+          - rsync
+          - -aHAX
+          - --numeric-ids
+          - --delete
+          - "{{ vaultwarden.postgres.previous_data_dir }}/"
+          - "{{ vaultwarden.postgres.data_dir }}.partial/"
+      changed_when: true
+
+    - name: Put the copied data in place
+      ansible.builtin.command:
+        argv: [mv, --no-target-directory, "{{ vaultwarden.postgres.data_dir }}.partial", "{{ vaultwarden.postgres.data_dir }}"]
+        creates: "{{ vaultwarden.postgres.data_dir }}"
+
+    - name: Point Compose at the new data
+      ansible.builtin.template:
+        src: docker-compose.yml.j2
+        dest: "{{ vaultwarden.project_dir }}/docker-compose.yml"
+        owner: root
+        group: root
+        mode: "0644"
+      diff: false
+
+    - name: Start Vaultwarden and PostgreSQL
+      ansible.builtin.systemd:
+        name: vaultwarden.service
+        state: started
+
+    - name: Wait until Vaultwarden answers
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ vaultwarden.host_port }}/alive"
+      register: vaultwarden_alive
+      until: vaultwarden_alive.status == 200
+      retries: 24
+      delay: 5
+
+    - name: Confirm that PostgreSQL uses the new directory
+      ansible.builtin.command:
+        argv: [docker, inspect, "{{ vaultwarden.postgres.container_name }}", --format, "{% raw %}{{range .Mounts}}{{.Source}}{{end}}{% endraw %}"]
+      register: vaultwarden_postgres_mount
+      changed_when: false
+      failed_when: vaultwarden_postgres_mount.stdout != vaultwarden.postgres.data_dir
+
+    - name: Confirm that every stored item is still there
+      ansible.builtin.command: *count
+      register: vaultwarden_items_after
+      changed_when: false
+      failed_when: vaultwarden_items_after.stdout != vaultwarden_items_before.stdout
+
+  rescue:
+    - name: Stop the failed setup
+      ansible.builtin.systemd:
+        name: vaultwarden.service
+        state: stopped
+
+    - name: Restore the previous Compose file
+      ansible.builtin.shell:
+        cmd: >-
+          if [ -e docker-compose.yml.before-move ]; then
+          install -m 0644 docker-compose.yml.before-move docker-compose.yml; fi
+        chdir: "{{ vaultwarden.project_dir }}"
+      changed_when: true
+
+    # Why rename: the next run must copy again, because the previous directory is in use from here on.
+    - name: Set the copied data aside
+      ansible.builtin.shell:
+        cmd: >-
+          if [ -e '{{ vaultwarden.postgres.data_dir }}' ]; then
+          mv '{{ vaultwarden.postgres.data_dir }}' '{{ vaultwarden.postgres.data_dir }}.failed-'"$(date +%s)"; fi
+      changed_when: true
+
+    - name: Start Vaultwarden with the previous data
+      ansible.builtin.systemd:
+        name: vaultwarden.service
+        state: started
+
+    - name: Report the failed move
+      ansible.builtin.fail:
+        msg: "The data was not moved. Vaultwarden runs again with {{ vaultwarden.postgres.previous_data_dir }}."

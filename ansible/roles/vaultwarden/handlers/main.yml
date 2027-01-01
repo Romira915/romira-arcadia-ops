@@ -1,0 +1,6 @@
+---
+- name: Restart Vaultwarden
+  ansible.builtin.systemd:
+    name: vaultwarden.service
+    state: restarted
+  become: true

@@ -1,0 +1,65 @@
+---
+- name: Deploy Vaultwarden
+  tags: vaultwarden
+  become: true
+  block:
+    - name: Find the mount that holds the PostgreSQL data
+      ansible.builtin.command:
+        argv: [mountpoint, --quiet, "{{ vaultwarden.postgres.mount }}"]
+      changed_when: false
+      check_mode: false
+
+    - name: Ensure the Vaultwarden directories exist
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      loop:
+        - "{{ vaultwarden.project_dir }}"
+        - "{{ vaultwarden.project_dir }}/vw-data"
+        - "{{ vaultwarden.postgres.data_dir | dirname }}"
+
+    - name: Look for the PostgreSQL data
+      ansible.builtin.stat:
+        path: "{{ item }}/PG_VERSION"
+      loop:
+        - "{{ vaultwarden.postgres.data_dir }}"
+        - "{{ vaultwarden.postgres.previous_data_dir }}"
+      register: vaultwarden_postgres_data
+
+    - name: Install the backup command
+      ansible.builtin.template:
+        src: vaultwarden-backup.j2
+        dest: /usr/local/sbin/vaultwarden-backup
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Move the PostgreSQL data
+      ansible.builtin.include_tasks:
+        file: move_data.yml
+        apply:
+          become: true
+          tags: vaultwarden
+      when:
+        - not vaultwarden_postgres_data.results[0].stat.exists
+        - vaultwarden_postgres_data.results[1].stat.exists
+
+    # Why fail here: with no data, PostgreSQL would create an empty database and hide the loss.
+    - name: Require existing PostgreSQL data
+      ansible.builtin.assert:
+        that: vaultwarden_postgres_data.results | selectattr('stat.exists') | list | length > 0
+        fail_msg: "No PostgreSQL data in {{ vaultwarden.postgres.data_dir }}. Restore a backup first."
+
+    - name: Deploy the Compose file
+      ansible.builtin.template:
+        src: docker-compose.yml.j2
+        dest: "{{ vaultwarden.project_dir }}/docker-compose.yml"
+        owner: root
+        group: root
+        mode: "0644"
+      # The old file embeds secrets until the data has moved, so its lines are never shown.
+      diff: false
+      notify: Restart Vaultwarden
