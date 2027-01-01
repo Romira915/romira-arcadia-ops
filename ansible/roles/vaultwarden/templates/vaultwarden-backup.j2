@@ -12,7 +12,6 @@ docker exec {{ vaultwarden.postgres.container_name }} sh -c \
 docker exec -i {{ vaultwarden.postgres.container_name }} pg_restore --list < "$work/vaultwarden.dump" > /dev/null
 
 tar -cjf "$work/$name" \
-  --exclude='{{ vaultwarden.postgres.previous_data_dir | dirname | regex_replace('^/', '') }}' \
   -C "$work" vaultwarden.dump \
   -C / '{{ vaultwarden.project_dir | regex_replace('^/', '') }}'
 aws s3 --profile oci_s3 --endpoint-url '{{ vaultwarden.backup.endpoint_url }}' \

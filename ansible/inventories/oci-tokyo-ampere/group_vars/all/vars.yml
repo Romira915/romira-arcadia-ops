@@ -225,11 +225,10 @@ vaultwarden:
   domain: https://vaultwarden.romira.dev
   host_port: 10080
   postgres:
-    image: postgres:16.2
-    container_name: postgres16.2
+    image: postgres:18.7
+    container_name: vaultwarden-db
     mount: /mnt/d
-    data_dir: /mnt/d/postgresql/16/data
-    previous_data_dir: /usr/local/vaultwarden/postgresql16.2/data
+    data_dir: /mnt/d/postgresql/vaultwarden
   backup:
     bucket: vaultwarden-backup
     endpoint_url: https://nr7eduszgfzb.compat.objectstorage.ap-tokyo-1.oraclecloud.com

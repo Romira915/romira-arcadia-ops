@@ -25,7 +25,7 @@ services:
     volumes:
       - type: bind
         source: {{ vaultwarden.postgres.data_dir }}
-        target: /var/lib/postgresql/data
+        target: /var/lib/postgresql
         bind:
           # Why not the short syntax: it creates a missing directory, and PostgreSQL would then start
           # with an empty database when the block volume is not mounted.

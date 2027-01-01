@@ -23,10 +23,7 @@
 
     - name: Look for the PostgreSQL data
       ansible.builtin.stat:
-        path: "{{ item }}/PG_VERSION"
-      loop:
-        - "{{ vaultwarden.postgres.data_dir }}"
-        - "{{ vaultwarden.postgres.previous_data_dir }}"
+        path: "{{ vaultwarden.postgres.data_dir }}/18/docker/PG_VERSION"
       register: vaultwarden_postgres_data
 
     - name: Install the backup command
@@ -37,20 +34,10 @@
         group: root
         mode: "0755"
 
-    - name: Move the PostgreSQL data
-      ansible.builtin.include_tasks:
-        file: move_data.yml
-        apply:
-          become: true
-          tags: vaultwarden
-      when:
-        - not vaultwarden_postgres_data.results[0].stat.exists
-        - vaultwarden_postgres_data.results[1].stat.exists
-
     # Why fail here: with no data, PostgreSQL would create an empty database and hide the loss.
     - name: Require existing PostgreSQL data
       ansible.builtin.assert:
-        that: vaultwarden_postgres_data.results | selectattr('stat.exists') | list | length > 0
+        that: vaultwarden_postgres_data.stat.exists
         fail_msg: "No PostgreSQL data in {{ vaultwarden.postgres.data_dir }}. Restore a backup first."
 
     - name: Deploy the Compose file
