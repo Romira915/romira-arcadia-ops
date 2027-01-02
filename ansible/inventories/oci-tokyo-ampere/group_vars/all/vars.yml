@@ -74,8 +74,6 @@ postgresql:
   databases:
     - name: blog_romira_dev
       owner: blog
-    - name: comiketer
-      owner: comiketer
     - name: hasu_chronicle
   socket_password_logins:
     - db: hasu_chronicle
@@ -86,7 +84,6 @@ postgresql:
     - name: blog
       password: "{{ vault_postgresql.blog_password }}"
       db: blog_romira_dev
-    - name: comiketer
 
 docker:
   migrate_data_root: true
