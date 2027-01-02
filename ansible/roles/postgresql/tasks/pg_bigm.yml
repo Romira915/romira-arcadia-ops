@@ -1,0 +1,59 @@
+---
+# Why a container: postgresql-server-dev pulls in LLVM and Clang, which nothing else on the host needs.
+- name: Create the pg_bigm directory
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - /usr/local/lib/pg_bigm
+    - "{{ postgresql_pg_bigm.dir }}"
+
+- name: Copy the pg_bigm build script
+  ansible.builtin.copy:
+    src: build-pg-bigm.sh
+    dest: /usr/local/lib/pg_bigm/build-pg-bigm.sh
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Build pg_bigm
+  ansible.builtin.command:
+    argv:
+      - docker
+      - run
+      - --rm
+      - --volume=/usr/local/lib/pg_bigm/build-pg-bigm.sh:/build.sh:ro
+      - "--volume={{ postgresql_pg_bigm.dir }}:/out"
+      - "ubuntu:{{ ansible_facts['distribution_version'] }}"
+      - /build.sh
+      - "{{ postgresql.version }}"
+      - "{{ postgresql.pg_bigm.tag }}"
+      - "{{ postgresql.pg_bigm.sha256 }}"
+    creates: "{{ postgresql_pg_bigm.dir }}/extension/pg_bigm.control"
+
+- name: Look for the built pg_bigm
+  ansible.builtin.stat:
+    path: "{{ postgresql_pg_bigm.dir }}/extension/pg_bigm.control"
+  register: postgresql_pg_bigm_built
+
+- name: Install pg_bigm
+  ansible.builtin.copy:
+    remote_src: true
+    src: "{{ postgresql_pg_bigm.dir }}/{{ item.src }}"
+    dest: "{{ item.dest }}"
+    owner: root
+    group: root
+    # Also applied to the extension directory itself, which must stay searchable.
+    mode: "u=rwX,go=rX"
+  loop:
+    - src: pg_bigm.so
+      dest: "/usr/lib/postgresql/{{ postgresql.version }}/lib/pg_bigm.so"
+    - src: extension/
+      dest: "/usr/share/postgresql/{{ postgresql.version }}/extension/"
+  # On the first run in check mode, neither pg_bigm nor PostgreSQL is there yet.
+  when:
+    - postgresql_pg_bigm_built.stat.exists
+    - postgresql_install is not skipped

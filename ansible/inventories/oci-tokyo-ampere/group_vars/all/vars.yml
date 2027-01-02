@@ -65,11 +65,23 @@ nginx:
       src: ../sites-available/hermes-pages.conf
 
 postgresql:
+  version: "19"
+  extension_packages:
+    - postgresql-19-pgvector
+  pg_bigm:
+    tag: v1.2-20261118
+    sha256: 7bd01796351ade57f8faad1587be27cfaa0a5785f3d6cadc36631a4abaa0ec09
   databases:
     - name: blog_romira_dev
       owner: blog
     - name: comiketer
       owner: comiketer
+    - name: hasu_chronicle
+  socket_password_logins:
+    - db: hasu_chronicle
+      users:
+        - chronicle_public
+        - chronicle_admin
   users:
     - name: blog
       password: "{{ vault_postgresql.blog_password }}"

@@ -1,16 +1,125 @@
 ---
 # tasks file for roles/postgresql
-- name: Install PostgreSQL
+- name: Read the Ubuntu release
+  ansible.builtin.setup:
+    gather_subset: ["!all", "!min", distribution]
+  tags:
+    - postgresql
+    - apt
+
+- name: Install the PostgreSQL repository key
   ansible.builtin.apt:
-    name:
-      - postgresql
-      - python3-psycopg2
+    name: postgresql-common
     state: present
   become: true
+  tags:
+    - postgresql
+    - apt
+
+- name: Keep the version-independent packages out of the PostgreSQL repository
+  ansible.builtin.copy:
+    # Why: they follow the newest major version there, so "apt upgrade" would add another server.
+    content: |
+      Package: postgresql postgresql-client postgresql-contrib
+      Pin: origin apt.postgresql.org
+      Pin-Priority: -1
+    dest: /etc/apt/preferences.d/pgdg
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+  tags:
+    - postgresql
+    - apt
+
+- name: Add the PostgreSQL repository
+  ansible.builtin.apt_repository:
+    repo: >-
+      deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc]
+      https://apt.postgresql.org/pub/repos/apt {{ ansible_facts['distribution_release'] }}-pgdg main
+    filename: pgdg
+    state: present
+    update_cache: false
+  become: true
+  register: postgresql_repository
+  tags:
+    - postgresql
+    - apt
+
+- name: Update the package list of the PostgreSQL repository
+  # Why not update_cache: it fails, and takes the repository away again, when any other repository on the host is broken.
+  ansible.builtin.command:
+    argv:
+      - apt-get
+      - update
+      - --error-on=any
+      - --option=Dir::Etc::sourcelist=sources.list.d/pgdg.list
+      - --option=Dir::Etc::sourceparts=-
+      - --option=APT::Get::List-Cleanup=0
+  become: true
+  changed_when: false
+  tags:
+    - postgresql
+    - apt
+
+- name: Create the directory for cluster creation settings
+  ansible.builtin.file:
+    path: /etc/postgresql-common/createcluster.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+  tags:
+    - postgresql
+    - apt
+
+- name: Leave cluster creation to this role
+  ansible.builtin.copy:
+    # Why: an empty cluster made by the package would stop pg_upgradecluster.
+    content: |
+      create_main_cluster = false
+    dest: /etc/postgresql-common/createcluster.d/ansible.conf
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+  tags:
+    - postgresql
+    - apt
+
+- name: Install PostgreSQL
+  ansible.builtin.apt:
+    name: "{{ ['postgresql-common>=297', 'postgresql-' ~ postgresql.version, 'python3-psycopg2'] + postgresql.extension_packages }}"
+    state: present
+  become: true
+  # In check mode the repository is not really added, so its packages cannot be found yet.
+  when: not (ansible_check_mode and postgresql_repository is changed)
   register: postgresql_install
   tags:
     - postgresql
     - apt
+
+- name: Install pg_bigm
+  ansible.builtin.include_tasks:
+    file: pg_bigm.yml
+    apply:
+      become: true
+      tags: postgresql
+  vars:
+    postgresql_pg_bigm:
+      dir: "/usr/local/lib/pg_bigm/{{ postgresql.version }}-{{ postgresql.pg_bigm.tag }}"
+  tags:
+    - postgresql
+
+- name: Prepare the cluster
+  ansible.builtin.include_tasks:
+    file: cluster.yml
+    apply:
+      become: true
+      tags: postgresql
+  tags:
+    - postgresql
 
 - name: Reset connection after installing psycopg2
   ansible.builtin.meta: reset_connection
@@ -61,7 +170,7 @@
 
 - name: Grant database privileges to users
   community.postgresql.postgresql_privs:
-    db: "{{ item.db }}"
+    login_db: "{{ item.db }}"
     role: "{{ item.name }}"
     type: database
     privs: ALL
@@ -73,5 +182,21 @@
     - item.db is defined
     - not ansible_check_mode or postgresql_psycopg2_check.rc == 0
   no_log: true
+  tags:
+    - postgresql
+
+- name: Allow password logins over the Unix socket
+  ansible.builtin.blockinfile:
+    path: "/etc/postgresql/{{ postgresql.version }}/main/pg_hba.conf"
+    # The first matching line wins, so these must come before the rule for everyone.
+    insertbefore: '^local\s+all\s+all\s'
+    block: |
+      {% for login in postgresql.socket_password_logins %}
+      local   {{ login.db }}   {{ login.users | join(',') }}   scram-sha-256
+      {% endfor %}
+  become: true
+  # In check mode the cluster has not been upgraded, so the file is not there yet.
+  when: not ansible_check_mode or postgresql_clusters.stdout is search('(?m)^' ~ postgresql.version ~ ' ')
+  notify: Reload PostgreSQL
   tags:
     - postgresql
